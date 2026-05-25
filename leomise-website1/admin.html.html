@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Leomise Admin Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue: #1e3a8a; --blue2: #2563eb; --yellow: #f5c518;
+    --green: #1b8a4e; --red: #dc2626; --bg: #f1f5f9;
+    --border: #e2e8f0; --text: #0f172a; --muted: #64748b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Outfit', sans-serif; background: var(--bg); color: var(--text); }
+
+  /* LOGIN */
+  .login-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(155deg, #1e3a8a, #2563eb); }
+  .login-box { background: white; border-radius: 24px; padding: 48px 40px; width: 100%; max-width: 400px; box-shadow: 0 20px 60px rgba(0,0,0,0.2); text-align: center; }
+  .login-box h1 { font-size: 2rem; color: var(--blue); margin-bottom: 6px; }
+  .login-box p { color: var(--muted); margin-bottom: 32px; font-size: 0.9rem; }
+  .login-box input { width: 100%; padding: 12px 16px; border: 1.5px solid var(--border); border-radius: 10px; font-family: 'Outfit', sans-serif; font-size: 1rem; margin-bottom: 14px; outline: none; transition: border-color 0.2s; }
+  .login-box input:focus { border-color: var(--blue2); }
+  .login-btn { width: 100%; background: var(--blue); color: white; border: none; padding: 14px; border-radius: 30px; font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 1rem; cursor: pointer; }
+  .login-btn:hover { background: var(--blue2); }
+  .login-error { color: var(--red); font-size: 0.85rem; margin-top: 10px; display: none; }
+
+  /* DASHBOARD */
+  .dashboard { display: none; }
+  .topbar { background: var(--blue); color: white; padding: 14px 5%; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 12px rgba(0,0,0,0.2); }
+  .topbar-logo { font-size: 1.4rem; font-weight: 800; color: var(--yellow); }
+  .topbar-logo span { color: #93c5fd; font-size: 0.85rem; font-weight: 400; margin-left: 10px; }
+  .topbar-right { display: flex; align-items: center; gap: 14px; }
+  .db-status { font-size: 0.78rem; padding: 5px 12px; border-radius: 20px; font-weight: 600; }
+  .db-status.connected { background: rgba(34,197,94,0.2); color: #86efac; }
+  .db-status.error { background: rgba(239,68,68,0.2); color: #fca5a5; }
+  .btn-preview { background: var(--yellow); color: #1a1a1a; border: none; padding: 8px 18px; border-radius: 20px; font-weight: 700; font-size: 0.85rem; cursor: pointer; text-decoration: none; }
+  .btn-logout { background: rgba(255,255,255,0.15); color: white; border: none; padding: 8px 18px; border-radius: 20px; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+
+  .layout { display: flex; min-height: calc(100vh - 56px); }
+  .sidebar { width: 220px; background: white; border-right: 1px solid var(--border); padding: 24px 0; flex-shrink: 0; position: sticky; top: 56px; height: calc(100vh - 56px); overflow-y: auto; }
+  .sidebar-item { display: flex; align-items: center; gap: 10px; padding: 12px 20px; cursor: pointer; font-size: 0.9rem; font-weight: 600; color: var(--muted); border-left: 3px solid transparent; transition: all 0.15s; }
+  .sidebar-item:hover { background: var(--bg); color: var(--text); }
+  .sidebar-item.active { color: var(--blue2); border-left-color: var(--blue2); background: #eff6ff; }
+  .sidebar-item .icon { font-size: 1.1rem; }
+
+  .main { flex: 1; padding: 32px 5%; max-width: 900px; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .page-title { font-size: 1.5rem; font-weight: 800; color: var(--text); margin-bottom: 6px; }
+  .page-sub { font-size: 0.88rem; color: var(--muted); margin-bottom: 28px; }
+
+  .card { background: white; border-radius: 16px; padding: 24px; border: 1px solid var(--border); margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+  .card-title { font-size: 1rem; font-weight: 700; color: var(--text); margin-bottom: 16px; }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .form-row.single { grid-template-columns: 1fr; }
+  .form-row.triple { grid-template-columns: 1fr 1fr 1fr; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group label { font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .form-group input, .form-group textarea, .form-group select { padding: 10px 14px; border: 1.5px solid var(--border); border-radius: 10px; font-family: 'Outfit', sans-serif; font-size: 0.93rem; color: var(--text); background: #fafbfc; outline: none; transition: border-color 0.2s; }
+  .form-group input:focus, .form-group textarea:focus { border-color: var(--blue2); }
+  .form-group textarea { resize: vertical; min-height: 90px; }
+
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .toggle-row:last-child { border-bottom: none; }
+  .toggle-label { font-size: 0.93rem; font-weight: 600; color: var(--text); }
+  .toggle-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+  .toggle { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider { position: absolute; inset: 0; background: #cbd5e1; border-radius: 24px; cursor: pointer; transition: background 0.2s; }
+  .toggle-slider::before { content: ''; position: absolute; width: 18px; height: 18px; background: white; border-radius: 50%; top: 3px; left: 3px; transition: transform 0.2s; box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
+  .toggle input:checked + .toggle-slider { background: var(--green); }
+  .toggle input:checked + .toggle-slider::before { transform: translateX(20px); }
+
+  .btn-save { background: var(--blue); color: white; border: none; padding: 12px 28px; border-radius: 25px; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 0.93rem; cursor: pointer; transition: background 0.2s, transform 0.15s; display: inline-flex; align-items: center; gap: 8px; }
+  .btn-save:hover { background: var(--blue2); transform: translateY(-1px); }
+  .btn-save.green { background: var(--green); }
+  .btn-save:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  .bundle-editor { border: 1.5px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 16px; background: #fafbfc; }
+  .bundle-editor h4 { font-size: 0.95rem; font-weight: 700; margin-bottom: 14px; color: var(--blue); }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .stat-card { background: white; border-radius: 14px; padding: 20px; border: 1px solid var(--border); text-align: center; }
+  .stat-num { font-size: 2rem; font-weight: 800; color: var(--blue); }
+  .stat-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+
+  .save-toast { display: none; background: var(--green); color: white; padding: 12px 24px; border-radius: 25px; font-size: 0.88rem; font-weight: 600; position: fixed; bottom: 24px; right: 24px; z-index: 999; box-shadow: 0 4px 20px rgba(27,138,78,0.4); }
+  .error-toast { display: none; background: var(--red); color: white; padding: 12px 24px; border-radius: 25px; font-size: 0.88rem; font-weight: 600; position: fixed; bottom: 24px; right: 24px; z-index: 999; }
+
+  .setup-box { background: #fef9c3; border: 1.5px solid #fde68a; border-radius: 14px; padding: 20px; margin-bottom: 20px; }
+  .setup-box h3 { color: #92400e; font-size: 1rem; margin-bottom: 10px; }
+  .setup-box code { background: #1e293b; color: #e2e8f0; padding: 12px 16px; border-radius: 8px; display: block; font-size: 0.82rem; line-height: 1.8; margin-top: 10px; white-space: pre-wrap; }
+
+  @media (max-width: 640px) {
+    .sidebar { display: none; }
+    .form-row, .form-row.triple { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-box">
+    <h1>🏠 Leomise</h1>
+    <p>Admin Dashboard — Sign in to manage your site</p>
+    <input type="text" id="loginUser" placeholder="Username" autocomplete="off">
+    <input type="password" id="loginPass" placeholder="Password">
+    <button class="login-btn" onclick="doLogin()">Sign In</button>
+    <p class="login-error" id="loginError">❌ Incorrect username or password</p>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="dashboard" id="dashboard">
+  <div class="topbar">
+    <div class="topbar-logo">Leomise <span>Admin</span></div>
+    <div class="topbar-right">
+      <span class="db-status" id="dbStatus">⏳ Connecting...</span>
+      <a href="index.html" target="_blank" class="btn-preview">👁 Preview Site</a>
+      <button class="btn-logout" onclick="logout()">Sign Out</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="sidebar">
+      <div class="sidebar-item active" onclick="showPage('overview', this)"><span class="icon">📊</span> Overview</div>
+      <div class="sidebar-item" onclick="showPage('topbar', this)"><span class="icon">📢</span> Top Banner</div>
+      <div class="sidebar-item" onclick="showPage('bundles', this)"><span class="icon">📦</span> Bundles & Prices</div>
+      <div class="sidebar-item" onclick="showPage('products', this)"><span class="icon">🧴</span> Products</div>
+      <div class="sidebar-item" onclick="showPage('contact', this)"><span class="icon">📞</span> Contact & Payment</div>
+      <div class="sidebar-item" onclick="showPage('promo', this)"><span class="icon">🎁</span> Promos & Stats</div>
+      <div class="sidebar-item" onclick="showPage('visibility', this)"><span class="icon">👁</span> Show / Hide</div>
+      <div class="sidebar-item" onclick="showPage('delivery', this)"><span class="icon">🚚</span> Delivery</div>
+      <div class="sidebar-item" onclick="showPage('socials', this)"><span class="icon">🔗</span> Social Links</div>
+    </div>
+
+    <div class="main">
+
+      <!-- OVERVIEW -->
+      <div class="page active" id="page-overview">
+        <div class="page-title">👋 Welcome back, Promise!</div>
+        <div class="page-sub">All changes sync instantly to your live site via Supabase. No redeployment needed.</div>
+
+        <div id="setupGuide" class="setup-box" style="display:none;">
+          <h3>⚠️ First Time Setup — Run this SQL in Supabase</h3>
+          <p style="font-size:0.85rem;color:#92400e;">Go to your Supabase dashboard → SQL Editor → paste and run this:</p>
+          <code>CREATE TABLE IF NOT EXISTS leomise_settings (
+  key TEXT PRIMARY KEY,
+  value JSONB,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE leomise_settings ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Public read" ON leomise_settings FOR SELECT USING (true);
+CREATE POLICY "Public write" ON leomise_settings FOR ALL USING (true);</code>
+          <p style="font-size:0.82rem;color:#92400e;margin-top:10px;">After running, refresh this page and the connection will be ready ✅</p>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-num">3</div><div class="stat-label">Active Bundles</div></div>
+          <div class="stat-card"><div class="stat-num">9</div><div class="stat-label">Products Listed</div></div>
+          <div class="stat-card"><div class="stat-num" id="syncStatus">⏳</div><div class="stat-label">DB Sync</div></div>
+          <div class="stat-card"><div class="stat-num">✅</div><div class="stat-label">Site Live</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">⚡ Quick Actions</div>
+          <div style="display:flex;flex-wrap:wrap;gap:12px;">
+            <button class="btn-save" onclick="showPage('bundles', null)">📦 Edit Bundle Prices</button>
+            <button class="btn-save green" onclick="showPage('promo', null)">🎁 Update Promo</button>
+            <button class="btn-save" onclick="showPage('topbar', null)">📢 Edit Banner</button>
+            <button class="btn-save green" onclick="showPage('delivery', null)">🚚 Delivery Settings</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">🌍 How Live Sync Works</div>
+          <ol style="padding-left:18px;color:var(--muted);font-size:0.9rem;line-height:2.2;">
+            <li>Make your changes on any page in this dashboard</li>
+            <li>Click <strong style="color:var(--blue)">Save Changes</strong></li>
+            <li>Changes save to Supabase database instantly ✅</li>
+            <li>Your live site reads from the same database</li>
+            <li><strong style="color:var(--green)">All visitors see updated prices immediately — no redeployment!</strong></li>
+          </ol>
+        </div>
+      </div>
+
+      <!-- TOP BANNER -->
+      <div class="page" id="page-topbar">
+        <div class="page-title">📢 Top Banner</div>
+        <div class="page-sub">The red promo bar at the very top of your site.</div>
+        <div class="card">
+          <div class="form-row single">
+            <div class="form-group"><label>Banner Message</label><input type="text" id="bannerText" placeholder="e.g. LIMITED OFFER — FREE DELIVERY on the 4-in-1 Bundle | Pay on delivery available for Lagos residents"></div>
+          </div>
+          <div class="form-row single">
+            <div class="form-group"><label>Highlighted Word (yellow badge)</label><input type="text" id="bannerHighlight" placeholder="e.g. FREE DELIVERY"></div>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Show Banner</div><div class="toggle-sub">Toggle the top banner on or off</div></div>
+            <label class="toggle"><input type="checkbox" id="bannerVisible" checked><span class="toggle-slider"></span></label>
+          </div>
+          <br>
+          <button class="btn-save" onclick="saveKey('banner')">💾 Save Banner</button>
+        </div>
+      </div>
+
+      <!-- BUNDLES -->
+      <div class="page" id="page-bundles">
+        <div class="page-title">📦 Bundles & Prices</div>
+        <div class="page-sub">Update prices instantly — changes go live immediately across all visitors.</div>
+
+        <div class="bundle-editor">
+          <h4>Bundle 1 — 6-in-1 Home Hygiene Bundle</h4>
+          <div class="form-row">
+            <div class="form-group"><label>Bundle Name</label><input type="text" id="b1name" value="6-in-1 Home Hygiene Bundle"></div>
+            <div class="form-group"><label>Price (₦)</label><input type="text" id="b1price" value="30,000"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Was Price (crossed out)</label><input type="text" id="b1old" value="35,000"></div>
+            <div class="form-group"><label>Delivery Note</label><input type="text" id="b1del" value="📦 Delivery fee applies"></div>
+          </div>
+          <div class="form-row single">
+            <div class="form-group"><label>Items (one per line)</label><textarea id="b1items">4L Tiles & Toilet Cleaner
+4L Dish Wash
+1L Mopping Air Freshener
+500ml Air Freshener
+500ml Glass Cleaner
+250ml Insecticide</textarea></div>
+          </div>
+          <div class="form-row single">
+            <div class="form-group"><label>Transactpay Payment Link</label><input type="text" id="b1link" value="https://payment-link.transactpay.ai/YCk7p9iobhRC2HvSt3XrquriIzLpsm2G8WGuw202119404238"></div>
+          </div>
+        </div>
+
+        <div class="bundle-editor">
+          <h4>Bundle 2 — 5-in-1 Smart Cleaning Bundle ⭐ Most Popular</h4>
+          <div class="form-row">
+            <div class="form-group"><label>Bundle Name</label><input type="text" id="b2name" value="5-in-1 Smart Cleaning Bundle"></div>
+            <div class="form-group"><label>Price (₦)</label><input type="text" id="b2price" value="40,000"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Was Price (leave blank if none)</label><input type="text" id="b2old" value=""></div>
+            <div class="form-group"><label>Delivery Note</label><input type="text" id="b2del" value="🚚 50% off delivery fee"></div>
+          </div>
+          <div class="form-row single">
+            <div class="form-group"><label>Items (one per line)</label><textarea id="b2items">4L Tiles & Toilet Cleaner
+4L Dish Wash
+2L Laundry Wash
+2L Fabric Conditioner
+1L Mopping Air Freshener</textarea></div>
+          </div>
+          <div class="form-row single">
+            <div class="form-group"><label>Transactpay Payment Link</label><input type="text" id="b2link" value="https://payment-link.transactpay.ai/d3CVms4_3hE26HZXtDpC202119404238"></div>
+          </div>
+        </div>
+
+        <div class="bundle-editor">
+          <h4>Bundle 3 — 4-in-1 Home Sparkle Bundle</h4>
+          <div class="form-row">
+            <div class="form-group"><label>Bundle Name</label><input type="text" id="b3name" value="4-in-1 Home Sparkle Bundle"></div>
+            <div class="form-group"><label>Price (₦)</label><input type="text" id="b3price" value="55,000"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Was Price (leave blank if none)</label><input type="text" id="b3old" value=""></div>
+            <div class="form-group"><label>Delivery Note</label><input type="text" id="b3del" value="🎁 FREE delivery included"></div>
+          </div>
+          <div class="form-row single">
+            <div class="form-group"><label>Items (one per line)</label><textarea id="b3items">4L Tiles & Toilet Cleaner
+4L Dish Wash
+4L Mopping Air Freshener
+4L Air Freshener</textarea></div>
+          </div>
+          <div class="form-row single">
+            <div class="form-group"><label>Transactpay Payment Link</label><input type="text" id="b3link" value="https://payment-link.transactpay.ai/C1jX8bz26Rhrey1$SMBfe2arJWmArYELlZty9XCOXWdhRnf36I9sR3R202119404238"></div>
+          </div>
+        </div>
+
+        <button class="btn-save" onclick="saveKey('bundles')">💾 Save All Bundles — Goes Live Instantly</button>
+      </div>
+
+      <!-- PRODUCTS -->
+      <div class="page" id="page-products">
+        <div class="page-title">🧴 Products</div>
+        <div class="page-sub">Edit product names and sizes shown in the product grid.</div>
+        <div class="card">
+          <div id="productList"></div>
+          <br>
+          <button class="btn-save green" onclick="saveKey('products')">💾 Save Products</button>
+        </div>
+      </div>
+
+      <!-- CONTACT -->
+      <div class="page" id="page-contact">
+        <div class="page-title">📞 Contact & Payment</div>
+        <div class="page-sub">Update contact info and bank details shown on the site.</div>
+        <div class="card">
+          <div class="card-title">Contact Details</div>
+          <div class="form-row">
+            <div class="form-group"><label>WhatsApp Number (with country code)</label><input type="text" id="waNum" value="2347031932200"></div>
+            <div class="form-group"><label>Email Address</label><input type="text" id="emailAddr" value="leomiseenterprise@gmail.com"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Bank Transfer Details</div>
+          <div class="form-row triple">
+            <div class="form-group"><label>Bank Name</label><input type="text" id="bankName" value="Providus Bank"></div>
+            <div class="form-group"><label>Account Number</label><input type="text" id="bankAcct" value="1306061788"></div>
+            <div class="form-group"><label>Account Name</label><input type="text" id="bankAcctName" value="Leomise Enterprise"></div>
+          </div>
+          <br>
+          <button class="btn-save" onclick="saveKey('contact')">💾 Save Contact & Payment</button>
+        </div>
+      </div>
+
+      <!-- PROMO -->
+      <div class="page" id="page-promo">
+        <div class="page-title">🎁 Promos & Stats</div>
+        <div class="page-sub">Run flash sales and update your social proof numbers.</div>
+        <div class="card">
+          <div class="card-title">Flash Sale / Promo</div>
+          <div class="form-row single">
+            <div class="form-group"><label>Promo Headline</label><input type="text" id="promoTitle" placeholder="e.g. 🔥 FLASH SALE — 20% OFF ALL BUNDLES!"></div>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Show Promo Banner on Site</div><div class="toggle-sub">Display a special flash sale notice</div></div>
+            <label class="toggle"><input type="checkbox" id="promoVisible"><span class="toggle-slider"></span></label>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Social Proof Numbers (shown in hero)</div>
+          <div class="form-row triple">
+            <div class="form-group"><label>Happy Customers</label><input type="text" id="statCustomers" value="1,000+"></div>
+            <div class="form-group"><label>States / Outlets</label><input type="text" id="statStates" value="2"></div>
+            <div class="form-group"><label>Delivery Time</label><input type="text" id="statDelivery" value="48hrs"></div>
+          </div>
+          <br>
+          <button class="btn-save green" onclick="saveKey('promo')">💾 Save Promo & Stats</button>
+        </div>
+      </div>
+
+      <!-- VISIBILITY -->
+      <div class="page" id="page-visibility">
+        <div class="page-title">👁 Show / Hide Sections</div>
+        <div class="page-sub">Toggle sections on your live site instantly.</div>
+        <div class="card">
+          <div class="toggle-row">
+            <div><div class="toggle-label">Top Red Banner</div><div class="toggle-sub">The promo bar at the very top</div></div>
+            <label class="toggle"><input type="checkbox" id="vis-banner" checked><span class="toggle-slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Before & After Videos</div><div class="toggle-sub">YouTube transformation section</div></div>
+            <label class="toggle"><input type="checkbox" id="vis-bna" checked><span class="toggle-slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Customer Reviews</div><div class="toggle-sub">The 3 testimonial cards</div></div>
+            <label class="toggle"><input type="checkbox" id="vis-testi" checked><span class="toggle-slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">How to Use Section</div><div class="toggle-sub">The 1-2-3 steps</div></div>
+            <label class="toggle"><input type="checkbox" id="vis-how" checked><span class="toggle-slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">FAQ Section</div><div class="toggle-sub">Frequently asked questions</div></div>
+            <label class="toggle"><input type="checkbox" id="vis-faq" checked><span class="toggle-slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Party Souvenirs Card</div><div class="toggle-sub">Yellow party card in products grid</div></div>
+            <label class="toggle"><input type="checkbox" id="vis-party" checked><span class="toggle-slider"></span></label>
+          </div>
+          <br>
+          <button class="btn-save" onclick="saveKey('visibility')">💾 Save Visibility — Updates Live Site</button>
+        </div>
+      </div>
+
+      <!-- DELIVERY -->
+      <div class="page" id="page-delivery">
+        <div class="page-title">🚚 Delivery Settings</div>
+        <div class="page-sub">Control delivery info shown to customers.</div>
+        <div class="card">
+          <div class="form-row">
+            <div class="form-group"><label>Max Delivery Time</label><input type="text" id="deliveryTime" value="48 hours"></div>
+            <div class="form-group"><label>Pay on Delivery States (comma separated)</label><input type="text" id="podStates" value="Lagos"></div>
+          </div>
+          <div class="form-row single">
+            <div class="form-group"><label>Outlet Locations (comma separated)</label><input type="text" id="outlets" value="Lagos, Enugu"></div>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Pay on Delivery Available</div><div class="toggle-sub">Show POD option for Lagos customers</div></div>
+            <label class="toggle"><input type="checkbox" id="podEnabled" checked><span class="toggle-slider"></span></label>
+          </div>
+          <br>
+          <button class="btn-save green" onclick="saveKey('delivery')">💾 Save Delivery Settings</button>
+        </div>
+      </div>
+
+      <!-- SOCIALS -->
+      <div class="page" id="page-socials">
+        <div class="page-title">🔗 Social & Links</div>
+        <div class="page-sub">Update your social media and external links.</div>
+        <div class="card">
+          <div class="form-row single"><div class="form-group"><label>Instagram Link</label><input type="text" id="igLink" placeholder="https://instagram.com/leomise"></div></div>
+          <div class="form-row single"><div class="form-group"><label>TikTok Link</label><input type="text" id="ttLink" placeholder="https://tiktok.com/@leomise"></div></div>
+          <div class="form-row single"><div class="form-group"><label>Facebook Link</label><input type="text" id="fbLink" placeholder="https://facebook.com/leomise"></div></div>
+          <div class="form-row single"><div class="form-group"><label>Instagram Reel (Star Product section)</label><input type="text" id="reelLink" value="https://www.instagram.com/reel/DUgFYDciKiK/?igsh=N3ZvcXo5d2V2b3Fx"></div></div>
+          <br>
+          <button class="btn-save" onclick="saveKey('socials')">💾 Save Links</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="save-toast" id="saveToast">✅ Saved! Live site updated.</div>
+<div class="error-toast" id="errorToast">❌ Save failed. Check connection.</div>
+
+<script>
+const SUPABASE_URL = 'https://ofjaxfmwpihtmvnvajzx.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9mamF4Zm13cGlodG12bnZhanp4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk3MzgzMDEsImV4cCI6MjA5NTMxNDMwMX0.MnBy3O8toKn9hbtgHTzJvwf2Z1IxrzvEoB9ypRXHAA8';
+const CREDS = { user: 'leomise', pass: 'Promise2026!' };
+
+// ── SUPABASE HELPERS ──
+async function dbGet(key) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/leomise_settings?key=eq.${key}&select=value`, {
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+  });
+  const data = await res.json();
+  return data?.[0]?.value || null;
+}
+
+async function dbSet(key, value) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/leomise_settings`, {
+    method: 'POST',
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates'
+    },
+    body: JSON.stringify({ key, value, updated_at: new Date().toISOString() })
+  });
+  return res.ok || res.status === 201 || res.status === 200;
+}
+
+// ── AUTH ──
+function doLogin() {
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value.trim();
+  if (u === CREDS.user && p === CREDS.pass) {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    initDashboard();
+  } else {
+    document.getElementById('loginError').style.display = 'block';
+  }
+}
+document.getElementById('loginPass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+function logout() {
+  document.getElementById('loginScreen').style.display = 'flex';
+  document.getElementById('dashboard').style.display = 'none';
+}
+
+// ── NAVIGATION ──
+function showPage(id, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sidebar-item').forEach(s => s.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  if (el) el.classList.add('active');
+}
+
+// ── PRODUCTS ──
+const defaultProds = [
+  { name: 'Mopping Air Freshener', size: '1L / 4L' },
+  { name: 'Tiles & Toilet Cleaner 2-in-1', size: '500ml / 4L' },
+  { name: 'Antiseptic Disinfectant', size: '250ml / 500ml' },
+  { name: 'Air Freshener', size: 'Sun Breez & Island Twist — 500ml' },
+  { name: 'Fabric Conditioner', size: 'Megapack 2L' },
+  { name: 'Glass Cleaner', size: '500ml Spray' },
+  { name: 'Insecticide Spray', size: '250ml' },
+  { name: 'Liquid Dish Wash', size: 'Lemon & Lime — 1L' },
+  { name: 'Laundry Liquid Detergent', size: '2L & 4L' },
+];
+
+function buildProductList(prods) {
+  const list = prods || defaultProds;
+  const container = document.getElementById('productList');
+  container.innerHTML = list.map((p, i) => `
+    <div class="form-row" style="margin-bottom:10px;">
+      <div class="form-group"><label>Product ${i+1} Name</label><input type="text" id="pn${i}" value="${p.name}"></div>
+      <div class="form-group"><label>Size / Variant</label><input type="text" id="ps${i}" value="${p.size}"></div>
+    </div>`).join('');
+}
+
+// ── COLLECT DATA ──
+function collectData(key) {
+  if (key === 'banner') return {
+    text: document.getElementById('bannerText').value,
+    highlight: document.getElementById('bannerHighlight').value,
+    visible: document.getElementById('bannerVisible').checked
+  };
+  if (key === 'bundles') return [1,2,3].map(i => ({
+    name: document.getElementById(`b${i}name`).value,
+    price: document.getElementById(`b${i}price`).value,
+    old: document.getElementById(`b${i}old`).value,
+    delivery: document.getElementById(`b${i}del`).value,
+    items: document.getElementById(`b${i}items`).value,
+    link: document.getElementById(`b${i}link`).value,
+  }));
+  if (key === 'products') return defaultProds.map((_, i) => ({
+    name: document.getElementById(`pn${i}`)?.value || '',
+    size: document.getElementById(`ps${i}`)?.value || '',
+  }));
+  if (key === 'contact') return {
+    wa: document.getElementById('waNum').value,
+    email: document.getElementById('emailAddr').value,
+    bankName: document.getElementById('bankName').value,
+    bankAcct: document.getElementById('bankAcct').value,
+    bankAcctName: document.getElementById('bankAcctName').value,
+  };
+  if (key === 'promo') return {
+    title: document.getElementById('promoTitle').value,
+    visible: document.getElementById('promoVisible').checked,
+    customers: document.getElementById('statCustomers').value,
+    states: document.getElementById('statStates').value,
+    delivery: document.getElementById('statDelivery').value,
+  };
+  if (key === 'visibility') return {
+    banner: document.getElementById('vis-banner').checked,
+    bna: document.getElementById('vis-bna').checked,
+    testi: document.getElementById('vis-testi').checked,
+    how: document.getElementById('vis-how').checked,
+    faq: document.getElementById('vis-faq').checked,
+    party: document.getElementById('vis-party').checked,
+  };
+  if (key === 'delivery') return {
+    time: document.getElementById('deliveryTime').value,
+    podStates: document.getElementById('podStates').value,
+    outlets: document.getElementById('outlets').value,
+    podEnabled: document.getElementById('podEnabled').checked,
+  };
+  if (key === 'socials') return {
+    ig: document.getElementById('igLink').value,
+    tt: document.getElementById('ttLink').value,
+    fb: document.getElementById('fbLink').value,
+    reel: document.getElementById('reelLink').value,
+  };
+}
+
+// ── SAVE ──
+async function saveKey(key) {
+  const btn = event.currentTarget;
+  btn.disabled = true;
+  btn.textContent = '⏳ Saving...';
+  const ok = await dbSet(key, collectData(key));
+  btn.disabled = false;
+  btn.textContent = ok ? '💾 Saved ✅' : '💾 Save Changes';
+  setTimeout(() => btn.textContent = '💾 Save Changes', 3000);
+  if (ok) showToast('save');
+  else showToast('error');
+}
+
+// ── LOAD INTO FIELDS ──
+function populate(key, data) {
+  if (!data) return;
+  if (key === 'banner') {
+    setValue('bannerText', data.text);
+    setValue('bannerHighlight', data.highlight);
+    setCheck('bannerVisible', data.visible !== false);
+  }
+  if (key === 'bundles' && Array.isArray(data)) {
+    data.forEach((b, i) => {
+      const n = i + 1;
+      setValue(`b${n}name`, b.name); setValue(`b${n}price`, b.price);
+      setValue(`b${n}old`, b.old); setValue(`b${n}del`, b.delivery);
+      setValue(`b${n}items`, b.items); setValue(`b${n}link`, b.link);
+    });
+  }
+  if (key === 'contact') {
+    setValue('waNum', data.wa); setValue('emailAddr', data.email);
+    setValue('bankName', data.bankName); setValue('bankAcct', data.bankAcct);
+    setValue('bankAcctName', data.bankAcctName);
+  }
+  if (key === 'promo') {
+    setValue('promoTitle', data.title); setCheck('promoVisible', data.visible);
+    setValue('statCustomers', data.customers); setValue('statStates', data.states);
+    setValue('statDelivery', data.delivery);
+  }
+  if (key === 'visibility') {
+    setCheck('vis-banner', data.banner); setCheck('vis-bna', data.bna);
+    setCheck('vis-testi', data.testi); setCheck('vis-how', data.how);
+    setCheck('vis-faq', data.faq); setCheck('vis-party', data.party);
+  }
+  if (key === 'delivery') {
+    setValue('deliveryTime', data.time); setValue('podStates', data.podStates);
+    setValue('outlets', data.outlets); setCheck('podEnabled', data.podEnabled !== false);
+  }
+  if (key === 'socials') {
+    setValue('igLink', data.ig); setValue('ttLink', data.tt);
+    setValue('fbLink', data.fb); setValue('reelLink', data.reel);
+  }
+}
+
+function setValue(id, val) { const el = document.getElementById(id); if (el && val !== undefined && val !== null) el.value = val; }
+function setCheck(id, val) { const el = document.getElementById(id); if (el) el.checked = !!val; }
+
+// ── INIT ──
+async function initDashboard() {
+  document.getElementById('dbStatus').textContent = '⏳ Connecting...';
+  document.getElementById('dbStatus').className = 'db-status';
+
+  try {
+    const keys = ['banner','bundles','products','contact','promo','visibility','delivery','socials'];
+    const results = await Promise.all(keys.map(k => dbGet(k)));
+
+    results.forEach((data, i) => {
+      const key = keys[i];
+      if (key === 'products') buildProductList(data);
+      else populate(key, data);
+    });
+
+    document.getElementById('dbStatus').textContent = '🟢 Connected';
+    document.getElementById('dbStatus').className = 'db-status connected';
+    document.getElementById('syncStatus').textContent = '🟢';
+  } catch(e) {
+    document.getElementById('dbStatus').textContent = '🔴 DB Error';
+    document.getElementById('dbStatus').className = 'db-status error';
+    document.getElementById('syncStatus').textContent = '🔴';
+    document.getElementById('setupGuide').style.display = 'block';
+    buildProductList(null);
+  }
+}
+
+function showToast(type) {
+  const t = document.getElementById(type === 'save' ? 'saveToast' : 'errorToast');
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 3000);
+}
+</script>
+</body>
+</html>
